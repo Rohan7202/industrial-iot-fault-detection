@@ -187,6 +187,43 @@ export default function Methodology({ results }) {
         </Card>
       </div>
 
+      {results?.signal_assessment && (
+        <Card className="card-pad">
+          <h3 className="text-sm font-semibold text-white">7 · Signal diagnostic</h3>
+          <p className="mt-2 text-sm leading-relaxed text-slate-400">
+            Because a pure-noise dataset still trains successfully, the pipeline runs a
+            permutation test to distinguish{" "}
+            <span className="text-slate-200">“no signal in the data”</span> from{" "}
+            <span className="text-slate-200">“broken pipeline”</span>.
+          </p>
+          <div className="mt-3 grid gap-2 font-mono text-xs text-slate-400 sm:grid-cols-2">
+            <div className="flex justify-between gap-3">
+              <span>Observed CV ROC-AUC</span>
+              <span className="text-slate-200">{results.signal_assessment.observed_cv_auc}</span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span>Null AUC (mean ± sd)</span>
+              <span className="text-slate-200">
+                {results.signal_assessment.null_auc_mean} ± {results.signal_assessment.null_auc_std}
+              </span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span>Empirical p-value</span>
+              <span className="text-slate-200">{results.signal_assessment.p_value}</span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span>Decision (α = 0.05)</span>
+              <span className={results.signal_assessment.signal_detectable ? 'text-ok' : 'text-warn'}>
+                {results.signal_assessment.signal_detectable ? 'signal present' : 'no signal'}
+              </span>
+            </div>
+          </div>
+          <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
+            {results.signal_assessment.method}
+          </p>
+        </Card>
+      )}
+
       <Card className="card-pad">
         <h3 className="text-sm font-semibold text-white">Reproduce locally</h3>
         <pre className="mt-3 overflow-x-auto rounded-lg border border-white/10 bg-ink-950 p-4 font-mono text-xs leading-relaxed text-slate-300">

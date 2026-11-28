@@ -55,6 +55,18 @@ def get_degradation() -> dict:
     return {"rows": analysis.degradation(_require_results())}
 
 
+@router.get("/signal")
+def get_signal() -> dict:
+    """Statistical assessment of whether the dataset carries learnable signal."""
+    payload = _require_results()
+    if "signal_assessment" not in payload:
+        raise HTTPException(
+            status_code=404,
+            detail="Signal assessment missing; re-run the experiment.",
+        )
+    return payload["signal_assessment"]
+
+
 @router.get("/config")
 def get_config() -> dict:
     return {

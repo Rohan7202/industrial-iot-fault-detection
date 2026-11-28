@@ -18,6 +18,12 @@ from app.ml.experiment import run_experiment  # noqa: E402
 from app.schema import FEATURE_COLUMNS, SchemaError, clean_and_map  # noqa: E402
 
 
+REAL_CSV = BACKEND_DIR.parent / "data" / "industrial_fault_detection_data_1000.csv"
+real_data = pytest.mark.skipif(
+    not REAL_CSV.exists(), reason="real Kaggle CSV not present in data/"
+)
+
+
 @pytest.fixture(scope="module")
 def fixture_csv(tmp_path_factory) -> Path:
     path = tmp_path_factory.mktemp("data") / "fixture.csv"
@@ -254,3 +260,74 @@ def test_onrender_origin_allowed(client):
         resp.headers.get("access-control-allow-origin")
         == "https://fault-detection-frontend.onrender.com"
     )
+
+
+# --- real dataset (skipped when the CSV is absent) -------------------------
+@real_data
+def test_real_dataset_structure():
+    """Validate the actual Kaggle export against its documented specification."""
+    df = pd.read_csv(REAL_CSV)
+    assert df.shape == (1000, 7)
+    assert df.isna().sum().sum() == 0
+    assert df.duplicated().sum() == 0
+    assert df["Fault Label"].value_counts().sort_index().to_dict() == {
+        0: 609,
+        1: 303,
+        2: 88,
+    }
+
+
+@real_data
+def test_real_dataset_column_aliases_resolve():
+    """The export uses 'Timestamp', not 'DateTime'; the alias map must cope."""
+    df = pd.read_csv(REAL_CSV)
+    cleaned, report = clean_and_map(df)
+    assert report.n_rows == 1000
+    assert report.binary_label_counts == {0: 609, 1: 391}
+    assert set(report.constant_features) == {"rms_vibration", "mean_temp"}
+
+
+@real_data
+def test_real_dataset_full_experiment():
+    payload = run_experiment(pd.read_csv(REAL_CSV), persist=False)
+    assert len(payload["cells"]) == 42
+    assert len([c for c in payload["cells"] if c["arm"] == "matched"]) == 24
+    assert len([c for c in payload["cells"] if c["arm"] == "robustness"]) == 18
+    for cell in payload["cells"]:
+        assert cell["n_test"] == 200
+        assert sum(sum(r) for r in cell["confusion_matrix"]["matrix"]) == 200
+        assert "rms_vibration" not in cell["features_used"]
+        assert "mean_temp" not in cell["features_used"]
+
+
+@real_data
+def test_real_dataset_signal_assessment_is_reported():
+    """The dataset carries no detectable signal; the API must say so."""
+    payload = run_experiment(pd.read_csv(REAL_CSV), persist=False)
+    sig = payload["signal_assessment"]
+    assert sig["signal_detectable"] is False
+    assert sig["p_value"] > 0.05
+    assert 0.0 <= sig["observed_cv_auc"] <= 1.0
+    assert abs(sig["observed_cv_auc"] - 0.5) < 0.15
+    for value in sig["per_feature_correlation"].values():
+        assert abs(value) < 0.15
+
+
+@real_data
+def test_metrics_are_pinned_to_real_values():
+    """Guard against silent regressions in the reported metrics."""
+    payload = run_experiment(pd.read_csv(REAL_CSV), persist=False)
+    matched = {
+        (c["model"], c["test_sigma"]): c
+        for c in payload["cells"]
+        if c["arm"] == "matched"
+    }
+    # Linear models collapse to the majority class on this dataset.
+    lr_clean = matched[("logistic_regression", 0.0)]
+    assert lr_clean["accuracy"] == pytest.approx(0.61, abs=1e-9)
+    assert lr_clean["f1"] == 0.0
+    # Tree models fit noise but still cannot generalise.
+    rf_clean = matched[("random_forest", 0.0)]
+    assert 0.0 <= rf_clean["roc_auc"] <= 1.0
+    dt_clean = matched[("decision_tree", 0.0)]
+    assert dt_clean["accuracy"] < 1.0

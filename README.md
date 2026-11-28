@@ -23,17 +23,78 @@ classifiers degrade as Gaussian noise is injected into the sensor data.
 | Experiment grid | **42 cells** = 24 matched (6 × 4) + 18 robustness (6 × 3) |
 | Metrics | Accuracy, Precision, Recall, F1, ROC-AUC, confusion matrix |
 
+## Results on the real dataset
+
+Validated against the actual Kaggle export (`data/industrial_fault_detection_data_1000.csv`,
+MD5 `d33cba4a63901a148297d3f61a2d49da`, 115,450 bytes):
+
+| Check | Result |
+|---|---|
+| Shape | 1,000 rows x 7 columns |
+| Columns | `Timestamp`, `Vibration (mm/s)`, `Temperature (°C)`, `Pressure (bar)`, `RMS Vibration`, `Mean Temp`, `Fault Label` |
+| Original labels | 0 = 609 (60.9%), 1 = 303 (30.3%), 2 = 88 (8.8%) |
+| Missing values | 0 |
+| Duplicate rows | 0 (also 0 when ignoring the timestamp) |
+| Binary mapping | Normal 609 / Faulty 391 |
+| Constant features | `RMS Vibration` (0.6016565374721807), `Mean Temp` (90.56138441433629) — both removed before training |
+
+**Matched arm (Arm A), selected cells:**
+
+| Model | Clean acc | Clean F1 | Clean AUC | σ=0.3 acc | σ=0.3 F1 | σ=0.3 AUC |
+|---|---|---|---|---|---|---|
+| Logistic Regression | 0.610 | 0.000 | 0.504 | 0.610 | 0.000 | 0.501 |
+| SVM (Linear) | 0.610 | 0.000 | 0.463 | 0.610 | 0.000 | 0.507 |
+| SVM (Poly, degree 2) | 0.610 | 0.000 | 0.476 | 0.610 | 0.000 | 0.424 |
+| SVM (Poly, degree 3) | 0.610 | 0.000 | 0.495 | 0.610 | 0.000 | 0.471 |
+| Decision Tree | 0.590 | 0.468 | 0.567 | 0.485 | 0.290 | 0.446 |
+| Random Forest | 0.545 | 0.305 | 0.542 | 0.510 | 0.246 | 0.468 |
+
+### Key finding: this dataset contains no learnable signal
+
+This result is a property of the data, not a defect in the pipeline. Evidence:
+
+- **Permutation test** (5-fold CV ROC-AUC, 20 label permutations): observed AUC
+  **0.4911** vs null **0.4975 ± 0.0306**, empirical **p = 0.619**. The features are
+  statistically indistinguishable from independent of the label.
+- **Per-feature correlation with the label** is negligible: vibration −0.029,
+  temperature −0.015, pressure +0.006.
+- **Class-conditional distributions are near-identical.** Mean vibration is 0.547
+  for Normal vs 0.532 for Faulty; mean temperature 90.82 vs 90.16 °C. Ranges overlap
+  across every class.
+- **The features look like uniform random draws:** kurtosis ≈ −1.2 for all three
+  (exactly the platykurtic signature of a uniform distribution), skew ≈ 0.
+- **The original 3-class task is equally unlearnable** (CV ROC-AUC-OVR 0.518,
+  accuracy 0.551 — below the 0.609 majority baseline), so the binary collapse is
+  not what destroyed the signal.
+- **Time ordering carries nothing**: adjacent-label agreement 0.491 vs 0.470 expected
+  by chance.
+
+Consequently the linear models predict the majority class ("Normal") for every
+row, giving accuracy 0.610 (= the 609/391 base rate) with recall and F1 of exactly
+0 on the Faulty class. The tree models fit in-sample noise and reach marginally
+better-than-chance ROC-AUC (0.54–0.57), which is expected overfitting, not signal.
+
+**Interpretation for the noise study.** Because there is no signal to degrade,
+noise sensitivity is not measurable on this dataset: the metric changes across σ
+are sampling noise. The 42-cell harness, noise model and evaluation are correct
+and would produce a meaningful comparison on data with a real fault signature
+(e.g. CWRU bearing data, NASA CMAPSS, or the Kaggle "Machine Predictive
+Maintenance" set). The app reports all of this explicitly rather than presenting
+baseline-level numbers as a working classifier.
+
 ## Dataset setup
 
-The real CSV is **not** committed to this repository. The app detects its absence
-and shows an explicit upload prompt instead of substituting fabricated data.
+The real CSV **is committed** at `data/industrial_fault_detection_data_1000.csv`
+(CC0 licence, so redistribution is permitted). This is what lets the deployed app
+load data automatically: the Render build hook trains on it during the build, so
+no manual upload is needed after deployment.
+
+If you need to re-fetch it:
 
 ```bash
 # Requires ~/.kaggle/kaggle.json
 kaggle datasets download -d ziya07/industrial-iot-fault-detection-dataset -p data/ --unzip
 ```
-
-Expected path: `data/industrial_fault_detection_data_1000.csv`
 Details, schema and label mapping: [`data/README.md`](data/README.md).
 
 Alternatively, upload any CSV with the same schema from the **Dataset** tab.

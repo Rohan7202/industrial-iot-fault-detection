@@ -64,8 +64,32 @@ reported in the UI and API, and **removed from model training before noise is
 injected** — otherwise additive Gaussian noise would give them variance and
 allow them back in as meaningless predictors.
 
-## Why the CSV is not committed here
+## Committed on purpose
 
-The file is not redistributed in this repository by default. The application
-detects its absence and shows an explicit upload prompt rather than falling back
-to fabricated data.
+The CSV **is** committed to this repository so the deployed application loads it
+automatically. The licence is CC0 (public domain), so redistribution is permitted.
+
+At deploy time the Render build hook (`backend/scripts/build.py`) detects the file
+and trains all 42 experiment cells into the image, so no manual upload is needed
+after deployment. If the file is ever absent, the build still succeeds and the app
+falls back to an explicit upload prompt rather than fabricated data.
+
+## Verified contents
+
+Verified against the committed file (MD5 `d33cba4a63901a148297d3f61a2d49da`):
+
+| Check | Value |
+|---|---|
+| Rows x columns | 1000 x 7 |
+| Timestamp column header | `Timestamp` (resolved by the alias map; not `DateTime`) |
+| Original labels | 609 / 303 / 88 |
+| Missing values | 0 |
+| Duplicate rows | 0 |
+| Constant features | `RMS Vibration` = 0.6016565374721807, `Mean Temp` = 90.56138441433629 |
+
+### Note on signal content
+
+The sensor columns are statistically independent of `Fault Label` (permutation
+test p = 0.62; per-feature |correlation| < 0.03; all three features are
+uniformly distributed with kurtosis ≈ −1.2). This is documented in the top-level
+README under "Key finding". Models therefore sit at the majority-class baseline.

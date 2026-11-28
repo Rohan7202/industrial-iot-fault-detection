@@ -48,6 +48,7 @@ from ..schema import FEATURE_COLUMNS, clean_and_map, is_constant
 from .evaluate import evaluate_binary
 from .models import build_estimator
 from .noise import add_noise, fit_reference_scaler
+from .signal import assess_signal
 
 
 def build_pipeline(model_key: str) -> Pipeline:
@@ -95,6 +96,10 @@ def run_experiment(df_raw: pd.DataFrame, *, persist: bool = True) -> dict:
 
     # Standardised space for noise is defined by the clean training split.
     reference_scaler = fit_reference_scaler(X_train, model_features)
+
+    # Statistical check for any feature/label association, so a near-baseline
+    # result set is reported as a dataset property rather than looking broken.
+    signal = assess_signal(X_train, y_train)
 
     # Pre-corrupt the test split once per sigma; reused by every model.
     noisy_test = {
@@ -224,6 +229,7 @@ def run_experiment(df_raw: pd.DataFrame, *, persist: bool = True) -> dict:
                 "inside the pipeline on training data only"
             ),
         },
+        "signal_assessment": signal,
         "cells": cells,
     }
 

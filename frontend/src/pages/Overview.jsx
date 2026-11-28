@@ -82,6 +82,16 @@ export default function Overview({ summary, results, curves, leaderboard, metric
         />
         <Card className="card-pad">
           <NoiseCurveChart series={curves?.matched} metric={metric} />
+          {results?.signal_assessment && (
+            <p className="mt-2 border-t border-white/[0.07] pt-3 text-[11px] leading-relaxed text-slate-500">
+              Majority-class baseline accuracy for this split is{' '}
+              <span className="font-mono text-slate-400">
+                {(results.signal_assessment.majority_class_baseline_accuracy * 100).toFixed(1)}%
+              </span>
+              . A model that always predicts “Normal” scores exactly that while achieving F1 = 0
+              on the Faulty class — which is what the flat curves show.
+            </p>
+          )}
         </Card>
       </section>
 

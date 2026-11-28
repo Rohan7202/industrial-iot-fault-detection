@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './lib/api'
 import { SectionTitle, Spinner, ErrorState, EmptyState, Badge } from './components/ui'
+import SignalBanner from './components/SignalBanner'
 import Overview from './pages/Overview'
 import Models from './pages/Models'
 import Predict from './pages/Predict'
@@ -190,6 +191,9 @@ export default function App() {
 
             {tab !== 'dataset' && tab !== 'methodology' && ready && (
               <>
+                <div className="mb-6">
+                  <SignalBanner signal={results.signal_assessment} />
+                </div>
                 {tab === 'overview' && (
                   <Overview
                     summary={summary}

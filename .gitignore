@@ -10,7 +10,10 @@ venv/
 
 # Node
 node_modules/
-dist/
+# Scoped to the frontend build output. A bare "dist/" also matched
+# backend/artifacts/dist, which would have silently excluded trained model
+# artifacts from a commit and left the deployment unable to serve predictions.
+frontend/dist/
 .vite/
 npm-debug.log*
 
@@ -25,9 +28,12 @@ npm-debug.log*
 .vscode/
 .idea/
 
-# Generated model artifacts (rebuilt by the pipeline; keep the JSON results)
-backend/artifacts/*.joblib
+# Generated model artifacts. These are rebuilt by the pipeline (locally and by the
+# Render build hook), so they are NOT committed. Only the source CSV is committed.
+backend/artifacts/
 
-# Safety: the real Kaggle CSV is supplied by the operator, never auto-generated.
-# If you deliberately commit it, remove this line.
-data/*.csv
+# NOTE: data/industrial_fault_detection_data_1000.csv IS committed deliberately.
+# The Render build hook trains on it at deploy time so the deployed app loads
+# the dataset automatically instead of relying on a manual upload.
+# Do not re-add a data/*.csv ignore rule: it would silently break that.
+!data/industrial_fault_detection_data_1000.csv
