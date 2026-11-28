@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+.vite/
+npm-debug.log*
+
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+.kaggle/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Generated model artifacts (rebuilt by the pipeline; keep the JSON results)
+backend/artifacts/*.joblib
+
+# Safety: the real Kaggle CSV is supplied by the operator, never auto-generated.
+# If you deliberately commit it, remove this line.
+data/*.csv
